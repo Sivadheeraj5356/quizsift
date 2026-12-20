@@ -534,6 +534,51 @@ function renderPlayer(root,quiz,isPreview){
     if(isPreview)h+='<div class="notice">Preview mode - <a href="#/builder">back to the builder</a>. Publish to get a share link.</div>';
     h+=foot()+'</div>';
     root.innerHTML=h;
+    if (!isPreview) {
+      // Explicit opt-in only. Never persist the quiz contents, lead data or answers.
+      var panel=document.createElement("div");
+      var key="quizsift:scores:"+location.hash.slice(4);
+      var hash=2166136261;
+      for(var k=0;k<key.length;k++) hash=Math.imul(hash^key.charCodeAt(k),16777619);
+      key="quizsift:scores:"+ (hash>>>0);
+      var saved=false;
+      function drawHistory(){
+        var history=[];
+        try {
+          var stored=JSON.parse(localStorage.getItem(key)||"[]");
+          if(Array.isArray(stored)) history=stored.filter(function(item){
+            return item && Number.isFinite(item.score) && Number.isFinite(item.date);
+          }).slice(0,10);
+        } catch(e) {}
+        panel.innerHTML='<button type="button" class="btn ghost small" id="save-score">Save score on this device</button>';
+        var save=panel.querySelector("#save-score");
+        if(saved){save.disabled=true;save.textContent="Saved on this device";}
+        save.onclick=function(){
+          try{
+            history.unshift({score:total,date:Date.now()});
+            localStorage.setItem(key,JSON.stringify(history.slice(0,10)));
+            saved=true;drawHistory();
+          }catch(e){save.textContent="Storage unavailable";}
+        };
+        if(!history.length)return;
+        var details=document.createElement("details");
+        details.innerHTML="<summary>Recent scores on this device</summary>";
+        history.forEach(function(item){
+          var line=document.createElement("p");
+          line.textContent=new Date(item.date).toLocaleString()+" • "+item.score;
+          details.appendChild(line);
+        });
+        var clear=document.createElement("button");
+        clear.className="btn ghost small";clear.textContent="Clear scores";
+        clear.onclick=function(){
+          try{localStorage.removeItem(key);saved=false;drawHistory();}
+          catch(e){clear.textContent="Unable to clear scores";}
+        };
+        details.appendChild(clear);panel.appendChild(details);
+      }
+      el("copyres").parentNode.after(panel);
+      drawHistory();
+    }
     el("copyres").addEventListener("click",function(){
       var lines=[quiz.title,"Score: "+total+(outcome?" - "+outcome.title:""),""];
       answers.forEach(function(a,i){lines.push("Q"+(i+1)+": "+a.q);lines.push("A: "+a.a);});
